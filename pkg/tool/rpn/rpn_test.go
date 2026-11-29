@@ -1,6 +1,7 @@
 package rpn_test
 
 import (
+	"reflect"
 	"testing"
 
 	. "tsumegolang/pkg/tool/rpn"
@@ -10,7 +11,7 @@ func TestEval(t *testing.T) {
 	testCases := []struct {
 		name    string
 		steps   []Step
-		want    int
+		want    Result
 		wantErr bool
 	}{
 		{
@@ -20,7 +21,7 @@ func TestEval(t *testing.T) {
 				NewValueStep(2),
 				MustNewOpStep(Add),
 			},
-			want: 3,
+			want: Result{Value: 3, IntermediateResults: []int{3}},
 		},
 		{
 			name: "subtraction",
@@ -29,7 +30,7 @@ func TestEval(t *testing.T) {
 				NewValueStep(3),
 				MustNewOpStep(Sub),
 			},
-			want: 2,
+			want: Result{Value: 2, IntermediateResults: []int{2}},
 		},
 		{
 			name: "multiplication",
@@ -38,7 +39,7 @@ func TestEval(t *testing.T) {
 				NewValueStep(3),
 				MustNewOpStep(Mul),
 			},
-			want: 6,
+			want: Result{Value: 6, IntermediateResults: []int{6}},
 		},
 		{
 			name: "division",
@@ -47,7 +48,7 @@ func TestEval(t *testing.T) {
 				NewValueStep(3),
 				MustNewOpStep(Div),
 			},
-			want: 2,
+			want: Result{Value: 2, IntermediateResults: []int{2}},
 		},
 		{
 			name: "complex expression",
@@ -58,7 +59,7 @@ func TestEval(t *testing.T) {
 				NewValueStep(3),
 				MustNewOpStep(Sub),
 			},
-			want: 0,
+			want: Result{Value: 0, IntermediateResults: []int{3, 0}},
 		},
 		{
 			name: "not enough operands",
@@ -95,8 +96,11 @@ func TestEval(t *testing.T) {
 			if tc.wantErr {
 				return
 			}
-			if got != tc.want {
-				t.Errorf("Eval(%v) = %d, want %d", tc.steps, got, tc.want)
+			if got.Value != tc.want.Value {
+				t.Errorf("Eval(%v) = %d, want %d", tc.steps, got.Value, tc.want.Value)
+			}
+			if !reflect.DeepEqual(got.IntermediateResults, tc.want.IntermediateResults) {
+				t.Errorf("Eval(%v) intermediate results = %v, want %v", tc.steps, got.IntermediateResults, tc.want.IntermediateResults)
 			}
 		})
 	}
