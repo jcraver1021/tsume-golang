@@ -18,3 +18,7 @@ var (
 	}
 	operators = []rpn.Op{rpn.Add, rpn.Sub, rpn.Mul, rpn.Div}
 )
+
+type Hand [4]int
+
+type Ops [3]rpn.Op

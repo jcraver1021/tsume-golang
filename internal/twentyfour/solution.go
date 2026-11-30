@@ -15,8 +15,10 @@ func (s Solution) String() string {
 	return s.Expr.String() + " = " + s.Result.Value.String()
 }
 
+type rpnHand [4]*rpn.Number
+
 // fillRPNInput writes a pattern's steps into dst.
-func fillRPNInput(dst []rpn.Step, cards [4]*rpn.Number, ops [3]rpn.Op, pattern []rpn.StepType) {
+func fillRPNInput(dst []rpn.Step, cards rpnHand, ops Ops, pattern []rpn.StepType) {
 	var c, o int
 
 	for i, step := range pattern {
@@ -32,7 +34,7 @@ func fillRPNInput(dst []rpn.Step, cards [4]*rpn.Number, ops [3]rpn.Op, pattern [
 }
 
 // SolveForCards returns every distinct way to reach Target using each card exactly once.
-func SolveForCards(cards [4]int) []Solution {
+func SolveForCards(cards Hand) []Solution {
 	solutions := []Solution{}
 	target := rpn.MustNewRational(Target, 1)
 
@@ -55,7 +57,7 @@ func SolveForCards(cards [4]int) []Solution {
 	seen := make(map[string]bool)
 
 	for permutation := range cmb.Permutations(cards[:]) {
-		ordered := [4]*rpn.Number{
+		ordered := rpnHand{
 			numbers[permutation[0]],
 			numbers[permutation[1]],
 			numbers[permutation[2]],
@@ -64,7 +66,7 @@ func SolveForCards(cards [4]int) []Solution {
 
 		for ops := range cmb.Product(operators, 3) {
 			for _, pattern := range rpnPatterns {
-				fillRPNInput(input[:len(pattern)], ordered, [3]rpn.Op{ops[0], ops[1], ops[2]}, pattern)
+				fillRPNInput(input[:len(pattern)], ordered, Ops{ops[0], ops[1], ops[2]}, pattern)
 
 				result, err := rpn.Eval(input[:len(pattern)])
 				if err != nil {
