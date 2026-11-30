@@ -1,0 +1,20 @@
+package twentyfour
+
+import (
+	"tsumegolang/pkg/tool/rpn"
+)
+
+const (
+	Target = 24
+)
+
+var (
+	rpnPatterns = [][]rpn.StepType{
+		{rpn.ValueStep, rpn.ValueStep, rpn.OpStep, rpn.ValueStep, rpn.OpStep, rpn.ValueStep, rpn.OpStep}, // ((a.b).c).d
+		{rpn.ValueStep, rpn.ValueStep, rpn.OpStep, rpn.ValueStep, rpn.ValueStep, rpn.OpStep, rpn.OpStep}, // (a.b).(c.d)
+		{rpn.ValueStep, rpn.ValueStep, rpn.ValueStep, rpn.OpStep, rpn.OpStep, rpn.ValueStep, rpn.OpStep}, // (a.(b.c)).d
+		{rpn.ValueStep, rpn.ValueStep, rpn.ValueStep, rpn.OpStep, rpn.ValueStep, rpn.OpStep, rpn.OpStep}, // a.((b.c).d)
+		{rpn.ValueStep, rpn.ValueStep, rpn.ValueStep, rpn.ValueStep, rpn.OpStep, rpn.OpStep, rpn.OpStep}, // a.(b.(c.d))
+	}
+	operators = []rpn.Op{rpn.Add, rpn.Sub, rpn.Mul, rpn.Div}
+)
