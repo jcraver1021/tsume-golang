@@ -3,6 +3,7 @@ package rpn
 import (
 	"fmt"
 	"math/big"
+	"strconv"
 )
 
 type Op int
@@ -14,6 +15,23 @@ const (
 	Mul
 	Div
 )
+
+func (op Op) String() string {
+	switch op {
+	case Add:
+		return "+"
+	case Sub:
+		return "-"
+	case Mul:
+		return "*"
+	case Div:
+		return "/"
+	case None:
+		return "none"
+	default:
+		return fmt.Sprintf("Op(%d)", int(op))
+	}
+}
 
 type NumberType int
 
@@ -92,6 +110,24 @@ func (n *Number) Type() NumberType {
 	return n.numberType
 }
 
+// String renders the value without its type (e.g. 5, 3.25, 8/3).
+func (n *Number) String() string {
+	if n == nil {
+		return "<nil>"
+	}
+
+	switch n.Type() {
+	case Integer:
+		return strconv.Itoa(n.intValue)
+	case Float:
+		return strconv.FormatFloat(n.floatValue, 'g', -1, 64)
+	case Rational:
+		return n.ratValue.RatString()
+	default:
+		return fmt.Sprintf("<%s>", n.Type())
+	}
+}
+
 func (n *Number) Integer() (int, error) {
 	if n.Type() != Integer {
 		return 0, fmt.Errorf("%w: have %s, want %s", ErrWrongType, n.Type(), Integer)
@@ -108,8 +144,7 @@ func (n *Number) Float() (float64, error) {
 	return n.floatValue, nil
 }
 
-// Rational returns a copy of the value, so that mutating the returned big.Rat
-// cannot reach back into the Number.
+// Rational returns a copy of the rational value.
 func (n *Number) Rational() (*big.Rat, error) {
 	if n.Type() != Rational {
 		return nil, fmt.Errorf("%w: have %s, want %s", ErrWrongType, n.Type(), Rational)
@@ -118,12 +153,7 @@ func (n *Number) Rational() (*big.Rat, error) {
 	return new(big.Rat).Set(n.ratValue), nil
 }
 
-// Equal reports whether n and m hold the same type and the same value. Numbers of
-// different types are never equal, which matches Operate's refusal to mix them: an
-// Integer 2 and a Rational 2/1 are different numbers here.
-//
-// Float values compare with ==, so the usual floating point caveats apply; notably a
-// NaN is not equal to itself.
+// Equal reports whether n and m hold the same type and the same value.
 func (n *Number) Equal(m *Number) bool {
 	if m == nil {
 		return false

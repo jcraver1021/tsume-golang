@@ -18,6 +18,17 @@ func NewResult() Result {
 func Eval(steps []Step) (Result, error) {
 	result := NewResult()
 
+	// One intermediate result per operator, so the slice does not grow mid-walk.
+	operators := 0
+	for _, step := range steps {
+		if step.Type == OpStep {
+			operators++
+		}
+	}
+	if operators > 0 {
+		result.IntermediateResults = make([]*Number, 0, operators)
+	}
+
 	stack := make([]*Number, 0, len(steps))
 	for _, step := range steps {
 		switch step.Type {
@@ -30,10 +41,11 @@ func Eval(steps []Step) (Result, error) {
 			stack = append(stack, step.Value)
 		case OpStep:
 			if len(stack) < 2 {
-				return result, fmt.Errorf("not enough operands for operator %d", step.Op)
+				return result, fmt.Errorf("%w: not enough operands for operator %s",
+					ErrInvalidExpression, step.Op)
 			}
 
-			// The top of the stack is the right-hand operand: 5 3 - is 5-3.
+			// The top of the stack is the right-hand operand (e.g. 5 3 - is 5-3).
 			right := stack[len(stack)-1]
 			left := stack[len(stack)-2]
 			stack = stack[:len(stack)-2]

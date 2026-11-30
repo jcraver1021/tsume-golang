@@ -437,3 +437,50 @@ func TestNumberTypeString(t *testing.T) {
 		})
 	}
 }
+
+func TestOpString(t *testing.T) {
+	testCases := []struct {
+		op   Op
+		want string
+	}{
+		{op: Add, want: "+"},
+		{op: Sub, want: "-"},
+		{op: Mul, want: "*"},
+		{op: Div, want: "/"},
+		{op: None, want: "none"},
+		{op: Op(99), want: "Op(99)"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.want, func(t *testing.T) {
+			if got := tc.op.String(); got != tc.want {
+				t.Errorf("String() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNumberString(t *testing.T) {
+	testCases := []struct {
+		name   string
+		number *Number
+		want   string
+	}{
+		{name: "integer", number: NewInteger(42), want: "42"},
+		{name: "negative integer", number: NewInteger(-42), want: "-42"},
+		{name: "float", number: NewFloat(3.25), want: "3.25"},
+		{name: "whole float", number: NewFloat(4), want: "4"},
+		{name: "rational", number: MustNewRational(8, 3), want: "8/3"},
+		{name: "whole rational", number: MustNewRational(6, 3), want: "2"},
+		{name: "negative rational", number: MustNewRational(-1, 3), want: "-1/3"},
+		{name: "nil", number: nil, want: "<nil>"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.number.String(); got != tc.want {
+				t.Errorf("String() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
