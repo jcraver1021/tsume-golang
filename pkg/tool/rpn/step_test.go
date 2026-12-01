@@ -8,22 +8,38 @@ import (
 
 func TestNewValueStep(t *testing.T) {
 	testCases := []struct {
-		name  string
-		value int
+		name    string
+		value   *Number
+		wantErr bool
 	}{
-		{name: "zero", value: 0},
-		{name: "positive", value: 42},
-		{name: "negative", value: -42},
+		{name: "nil value", value: nil, wantErr: true},
+		{name: "int zero", value: NewInteger(0), wantErr: false},
+		{name: "int positive", value: NewInteger(42), wantErr: false},
+		{name: "int negative", value: NewInteger(-42), wantErr: false},
+		{name: "float zero", value: NewFloat(0.0), wantErr: false},
+		{name: "float positive", value: NewFloat(3.14), wantErr: false},
+		{name: "float negative", value: NewFloat(-3.14), wantErr: false},
+		{name: "rational zero", value: MustNewRational(0, 1), wantErr: false},
+		{name: "rational positive", value: MustNewRational(3, 4), wantErr: false},
+		{name: "rational negative", value: MustNewRational(-3, 4), wantErr: false},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			step := NewValueStep(tc.value)
+			step, err := NewValueStep(tc.value)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("NewValueStep(%v) error = %v, wantErr %v", tc.value, err, tc.wantErr)
+			}
+
+			if tc.wantErr {
+				return
+			}
+
 			if step.Type != ValueStep {
 				t.Errorf("Type = %v, want %v", step.Type, ValueStep)
 			}
 			if step.Value != tc.value {
-				t.Errorf("Value = %d, want %d", step.Value, tc.value)
+				t.Errorf("Value = %v, want %v", step.Value, tc.value)
 			}
 		})
 	}

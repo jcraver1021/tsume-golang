@@ -14,23 +14,25 @@ const (
 type Step struct {
 	Type StepType
 
-	Value    int
-	hasValue bool
+	Value *Number
 
 	Op Op
 }
 
-func NewValueStep(value int) Step {
-	return Step{
-		Type:     ValueStep,
-		Value:    value,
-		hasValue: true,
+func NewValueStep(value *Number) (Step, error) {
+	if value == nil {
+		return Step{}, ErrNilValue
 	}
+
+	return Step{
+		Type:  ValueStep,
+		Value: value,
+	}, nil
 }
 
-func NewOpStep(op Op) (step Step, err error) {
+func NewOpStep(op Op) (Step, error) {
 	if op < Add || op > Div {
-		return step, fmt.Errorf("invalid operator: %d", op)
+		return Step{}, fmt.Errorf("%w: %d", ErrInvalidOperator, op)
 	}
 
 	return Step{
