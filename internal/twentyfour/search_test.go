@@ -348,3 +348,59 @@ func TestSearchHandsSolutionsAreReadable(t *testing.T) {
 		t.Errorf("solutions for {3 3 8 8} are %v, want one of them to be %q", got, want)
 	}
 }
+
+// TestSearchHandsUnionsParams covers the repeatable -hand flag: several sets of ranges
+// search as one.
+func TestSearchHandsUnionsParams(t *testing.T) {
+	first := searchParams([4][2]int{{1, 1}, {1, 1}, {4, 4}, {6, 6}})
+	second := searchParams([4][2]int{{3, 3}, {3, 3}, {8, 8}, {8, 8}})
+
+	result := SearchHands(first, second)
+
+	if result.Len() != 2 {
+		t.Fatalf("searched %d hands, want 2", result.Len())
+	}
+
+	for _, hand := range []Hand{{1, 1, 4, 6}, {3, 3, 8, 8}} {
+		solutions, ok := result.Solutions(hand)
+		if !ok {
+			t.Errorf("hand %v is missing from the union", hand)
+
+			continue
+		}
+		if len(solutions) == 0 {
+			t.Errorf("hand %v came back with no solutions", hand)
+		}
+	}
+}
+
+// TestSearchHandsSearchesOverlapOnce covers that a hand two sets of ranges both cover
+// is held once, rather than once per set.
+func TestSearchHandsSearchesOverlapOnce(t *testing.T) {
+	narrow := searchParams([4][2]int{{1, 1}, {1, 1}, {4, 4}, {6, 6}})
+	wide := searchParams([4][2]int{{1, 2}, {1, 1}, {4, 4}, {6, 6}})
+
+	result := SearchHands(narrow, wide)
+
+	// {1 1 4 6} is in both, {2 1 4 6} only in the wider one.
+	want := []Hand{{1, 1, 4, 6}, {2, 1, 4, 6}}
+
+	if got := slices.Collect(result.Hands()); !slices.Equal(got, want) {
+		t.Errorf("searched %v, want %v with the shared hand held once", got, want)
+	}
+	if result.Len() != len(want) {
+		t.Errorf("searched %d hands, want %d", result.Len(), len(want))
+	}
+}
+
+// TestSearchHandsWithNoParams covers the empty case the variadic signature allows.
+func TestSearchHandsWithNoParams(t *testing.T) {
+	result := SearchHands()
+
+	if result.Len() != 0 {
+		t.Errorf("searched %d hands with no ranges, want none", result.Len())
+	}
+	if got := slices.Collect(result.Hands()); len(got) != 0 {
+		t.Errorf("Hands yielded %v with no ranges, want nothing", got)
+	}
+}

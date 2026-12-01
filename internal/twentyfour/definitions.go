@@ -1,6 +1,8 @@
 package twentyfour
 
 import (
+	"errors"
+
 	"tsumegolang/pkg/tool/rpn"
 )
 
@@ -22,3 +24,8 @@ var (
 type Hand [4]int
 
 type Ops [3]rpn.Op
+
+var (
+	ErrInvalidHandSpec  = errors.New("invalid hand specification")
+	ErrInvalidCardRange = errors.New("invalid card range")
+)

@@ -6,8 +6,7 @@ import (
 	"slices"
 )
 
-// SearchResult holds the solutions found for every hand searched, keyed by hand and
-// ordered by the order in which the hands were generated.
+// SearchResult holds the solutions found for every hand searched
 type SearchResult struct {
 	keys      []Hand
 	solutions map[Hand][]Solution
@@ -32,8 +31,7 @@ func (r SearchResult) Solutions(hand Hand) ([]Solution, bool) {
 	return solutions, ok
 }
 
-// CardRange is an inclusive range of card values one slot of a hand may take. A range
-// whose min exceeds its max covers nothing, and empties the search it belongs to.
+// CardRange is an inclusive range of card values one slot of a hand may take.
 type CardRange struct {
 	min, max int
 }
@@ -83,13 +81,14 @@ func (p SearchParams) generateHands() iter.Seq[Hand] {
 	}
 }
 
-// SearchHands solves every hand the params cover.
+// SearchHands solves every hand the params cover. Several sets of ranges search as
+// one: a hand covered by more than one of them is searched once.
 //
 // The ranges are positional, so overlapping ranges generate reorderings of the same
 // cards over and over: 1-4 in all four slots is 256 hands but only 35 distinct
 // multisets. SolveForCards ignores the order it is given the cards in, so each
 // multiset is solved once and the answer reused for the rest.
-func SearchHands(params SearchParams) SearchResult {
+func SearchHands(params ...SearchParams) SearchResult {
 	result := SearchResult{
 		keys:      []Hand{},
 		solutions: make(map[Hand][]Solution),
@@ -97,21 +96,29 @@ func SearchHands(params SearchParams) SearchResult {
 
 	solved := make(map[Hand][]Solution)
 
-	for hand := range params.generateHands() {
-		// Sorting gives every reordering of the same cards one cache key.
-		cards := hand
-		slices.Sort(cards[:])
+	for _, p := range params {
+		for hand := range p.generateHands() {
+			// Two sets of ranges can cover the same hand. The first one to reach it
+			// wins, so that the result holds it once.
+			if _, ok := result.solutions[hand]; ok {
+				continue
+			}
 
-		solutions, ok := solved[cards]
-		if !ok {
-			solutions = SolveForCards(cards)
-			solved[cards] = solutions
+			// Sorting gives every reordering of the same cards one cache key.
+			cards := hand
+			slices.Sort(cards[:])
+
+			solutions, ok := solved[cards]
+			if !ok {
+				solutions = SolveForCards(cards)
+				solved[cards] = solutions
+			}
+
+			result.keys = append(result.keys, hand)
+			// Each hand keeps its own slice, so that reusing an answer does not leave
+			// reorderings of the same cards sharing one.
+			result.solutions[hand] = slices.Clone(solutions)
 		}
-
-		result.keys = append(result.keys, hand)
-		// Each hand keeps its own slice, so that reusing an answer does not leave
-		// reorderings of the same cards sharing one.
-		result.solutions[hand] = slices.Clone(solutions)
 	}
 
 	return result

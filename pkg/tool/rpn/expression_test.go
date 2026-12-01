@@ -124,6 +124,24 @@ func TestCanonicalKey(t *testing.T) {
 				steps(1, 2, 3, Add, Add), // 1+(2+3)
 				steps(3, 2, Add, 1, Add), // (3+2)+1
 			},
+			{
+				steps(1, 2, Add, 3, Sub), // (1+2)-3
+				steps(1, 2, 3, Sub, Add), // 1+(2-3)
+				steps(2, 3, Sub, 1, Add), // (2-3)+1
+				steps(2, 1, Add, 3, Sub), // (2+1)-3
+			},
+			{
+				steps(1, 1, Sub, 4, Add, 6, Mul), // (1-1+4)*6
+				steps(1, 1, 4, Sub, Sub, 6, Mul), // (1-(1-4))*6
+				steps(4, 1, Sub, 1, Add, 6, Mul), // (4-1+1)*6
+				steps(4, 1, 1, Sub, Sub, 6, Mul), // (4-(1-1))*6
+			},
+			{
+				steps(4, 6, Mul, 1, 1, Mul, Div), // 4*6/(1*1)
+				steps(4, 6, Mul, 1, Div, 1, Div), // 4*6/1/1
+				steps(4, 1, 1, Mul, Div, 6, Mul), // 4/(1*1)*6
+				steps(6, 1, Div, 1, Div, 4, Mul), // 6/1/1*4
+			},
 		}
 
 		for _, group := range groups {
@@ -147,11 +165,12 @@ func TestCanonicalKey(t *testing.T) {
 
 	t.Run("different expressions keep different keys", func(t *testing.T) {
 		pairs := [][2][]Step{
-			{steps(1, 2, Add, 3, Sub), steps(1, 2, 3, Sub, Add)}, // (1+2)-3 vs 1+(2-3)
 			{steps(1, 2, Sub), steps(2, 1, Sub)},                 // 1-2 vs 2-1
 			{steps(8, 4, Div), steps(4, 8, Div)},                 // 8/4 vs 4/8
 			{steps(1, 2, Add, 3, Mul), steps(1, 2, Mul, 3, Add)}, // (1+2)*3 vs 1*2+3
 			{steps(8, 3, 8, 3, Div, Sub, Div), steps(8, 3, Mul)}, // 8/(3-8/3) vs 8*3
+			{steps(1, 2, 3, Sub, Sub), steps(1, 2, Sub, 3, Sub)}, // 1-(2-3) vs (1-2)-3
+			{steps(3, 2, Sub), steps(3, -2, Add)},                // 3-2 vs 3+(-2)
 		}
 
 		for _, pair := range pairs {
@@ -171,15 +190,50 @@ func TestCanonicalKey(t *testing.T) {
 		}
 	})
 
-	t.Run("flattening stops at a different operator", func(t *testing.T) {
-		// (1+2)-3 keeps its Sub root rather than folding into a sum.
-		tree, err := Parse(steps(1, 2, Add, 3, Sub))
-		if err != nil {
-			t.Fatalf("Parse() error = %v", err)
+	t.Run("runs normalise to one additive and one multiplicative list", func(t *testing.T) {
+		testCases := []struct {
+			name  string
+			steps []Step
+			want  string
+		}{
+			{
+				name:  "a subtracted operand is marked, not reordered away",
+				steps: steps(1, 2, Add, 3, Sub), // (1+2)-3
+				want:  "(+ (- 3) 1 2)",
+			},
+			{
+				name:  "dividing by a product divides by each of its factors",
+				steps: steps(4, 6, Mul, 1, 1, Mul, Div), // 4*6/(1*1)
+				want:  "(* (/ 1) (/ 1) 4 6)",
+			},
+			{
+				name:  "a sum inside a product stays one operand of it",
+				steps: steps(1, 2, Add, 3, Mul), // (1+2)*3
+				want:  "(* (+ 1 2) 3)",
+			},
+			{
+				name:  "a product inside a sum stays one operand of it",
+				steps: steps(1, 2, Mul, 3, Add), // 1*2+3
+				want:  "(+ (* 1 2) 3)",
+			},
+			{
+				name:  "dividing by a quotient inverts only its left operand",
+				steps: steps(8, 3, 8, 3, Div, Sub, Div), // 8/(3-8/3)
+				want:  "(* (/ (+ (- (* (/ 3) 8)) 3)) 8)",
+			},
 		}
 
-		if want := "(- (+ 1 2) 3)"; tree.CanonicalKey() != want {
-			t.Errorf("CanonicalKey() = %s, want %s", tree.CanonicalKey(), want)
+		for _, tc := range testCases {
+			t.Run(tc.name, func(t *testing.T) {
+				tree, err := Parse(tc.steps)
+				if err != nil {
+					t.Fatalf("Parse() error = %v", err)
+				}
+
+				if got := tree.CanonicalKey(); got != tc.want {
+					t.Errorf("CanonicalKey() of %s = %s, want %s", tree, got, tc.want)
+				}
+			})
 		}
 	})
 }

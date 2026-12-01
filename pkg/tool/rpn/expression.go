@@ -107,51 +107,89 @@ func (e *Expr) child(c *Expr, isRight bool) string {
 }
 
 // CanonicalKey returns a string that is equal for expressions differing only in the
-// order and grouping of commutative operands, so a set of solutions can be
+// order and grouping of their operands, so that a set of solutions can be
 // de-duplicated by it.
-//
-// Runs of + or * are flattened into one sorted operand list, so ((6*4)*1)*1,
-// (6*4)*(1*1) and 6*(4*(1*1)) all key alike. Flattening stops at a different
-// operator, and - and / keep their operand order, since neither commutes.
 func (e *Expr) CanonicalKey() string {
-	if e == nil {
+	switch {
+	case e == nil:
 		return "<nil>"
-	}
-	if e.IsLeaf() {
+	case e.IsLeaf():
 		return e.Value.String()
-	}
-
-	switch e.Op {
-	case Add, Mul:
-		operands := e.flatten(nil)
-
-		keys := make([]string, 0, len(operands))
-		for _, operand := range operands {
-			keys = append(keys, operand.CanonicalKey())
-		}
-		slices.Sort(keys)
-
-		return "(" + e.Op.String() + " " + strings.Join(keys, " ") + ")"
+	case e.Op == Add || e.Op == Sub:
+		return joinRun("+", "-", e.addends(false, nil))
+	case e.Op == Mul || e.Op == Div:
+		return joinRun("*", "/", e.factors(false, nil))
 	default:
 		return "(" + e.Op.String() + " " + e.Left.CanonicalKey() + " " + e.Right.CanonicalKey() + ")"
 	}
 }
 
-// flatten collects the operands of a run of one associative operator, so that a+(b+c)
-// and (a+b)+c present the same three operands.
-func (e *Expr) flatten(into []*Expr) []*Expr {
-	for _, child := range []*Expr{e.Left, e.Right} {
-		if child == nil {
-			continue
-		}
+// runTerm is one operand of a flattened run. Inverted marks an operand the run
+// subtracts rather than adds, or divides by rather than multiplies by.
+type runTerm struct {
+	inverted bool
+	key      string
+}
 
-		if !child.IsLeaf() && child.Op == e.Op {
-			into = child.flatten(into)
-			continue
-		}
-
-		into = append(into, child)
+// addends collects the operands of a run of + and -, carrying whether the run so far
+// subtracts what it reaches: a-(b-c) contributes a, -b and c.
+func (e *Expr) addends(inverted bool, into []runTerm) []runTerm {
+	if e == nil {
+		return append(into, runTerm{inverted: inverted, key: "<nil>"})
 	}
 
-	return into
+	if !e.IsLeaf() {
+		switch e.Op {
+		case Add:
+			into = e.Left.addends(inverted, into)
+
+			return e.Right.addends(inverted, into)
+		case Sub:
+			into = e.Left.addends(inverted, into)
+
+			return e.Right.addends(!inverted, into)
+		}
+	}
+
+	return append(into, runTerm{inverted: inverted, key: e.CanonicalKey()})
+}
+
+// factors collects the operands of a run of * and /, carrying whether the run so far
+// divides by what it reaches: a/(b/c) contributes a, 1/b and c.
+func (e *Expr) factors(inverted bool, into []runTerm) []runTerm {
+	if e == nil {
+		return append(into, runTerm{inverted: inverted, key: "<nil>"})
+	}
+
+	if !e.IsLeaf() {
+		switch e.Op {
+		case Mul:
+			into = e.Left.factors(inverted, into)
+
+			return e.Right.factors(inverted, into)
+		case Div:
+			into = e.Left.factors(inverted, into)
+
+			return e.Right.factors(!inverted, into)
+		}
+	}
+
+	return append(into, runTerm{inverted: inverted, key: e.CanonicalKey()})
+}
+
+// joinRun renders a flattened run, sorted so that operand order cannot matter.
+func joinRun(op, inverse string, terms []runTerm) string {
+	keys := make([]string, 0, len(terms))
+	for _, term := range terms {
+		if term.inverted {
+			keys = append(keys, "("+inverse+" "+term.key+")")
+
+			continue
+		}
+
+		keys = append(keys, term.key)
+	}
+	slices.Sort(keys)
+
+	return "(" + op + " " + strings.Join(keys, " ") + ")"
 }

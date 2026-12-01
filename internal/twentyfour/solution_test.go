@@ -134,6 +134,11 @@ func TestSolveForCardsReturnsDistinctSolutions(t *testing.T) {
 // The counts encode the equivalence CanonicalKey implements, so they move if that
 // definition changes. They are here to catch over-collapsing, which distinctness alone
 // cannot: returning only the first solution would satisfy that test and fail this one.
+//
+// What remains distinct under that equivalence is a difference in shape rather than in
+// bookkeeping: 1 1 4 6 keeps 1*1*4*6 apart from 4/(1*1)*6, since one multiplies by the
+// ones and the other divides by them. Collapsing those too would mean applying
+// identities, which CanonicalKey deliberately does not.
 func TestSolveForCardsKeepsEveryDistinctSolution(t *testing.T) {
 	testCases := []struct {
 		name  string
@@ -145,9 +150,9 @@ func TestSolveForCardsKeepsEveryDistinctSolution(t *testing.T) {
 		{name: "3 3 8 8", cards: [4]int{3, 3, 8, 8}, want: 1},
 		{name: "3 3 3 3", cards: [4]int{3, 3, 3, 3}, want: 1},
 		{name: "2 7 8 9", cards: [4]int{2, 7, 8, 9}, want: 1},
-		{name: "6 6 6 6", cards: [4]int{6, 6, 6, 6}, want: 3},
-		{name: "1 2 3 4", cards: [4]int{1, 2, 3, 4}, want: 28},
-		{name: "1 1 4 6", cards: [4]int{1, 1, 4, 6}, want: 60},
+		{name: "6 6 6 6", cards: [4]int{6, 6, 6, 6}, want: 2},
+		{name: "1 2 3 4", cards: [4]int{1, 2, 3, 4}, want: 4},
+		{name: "1 1 4 6", cards: [4]int{1, 1, 4, 6}, want: 6},
 	}
 
 	for _, tc := range testCases {
